@@ -1,0 +1,58 @@
+# Gitleaks configuration for placement-ztcg-internship
+# Purpose: block accidental commits of secrets (.env values, PEM private
+# keys, bearer tokens, API keys) before they reach GitHub.
+#
+# Run locally before every push:
+#   gitleaks detect --config .gitleaks.toml --source . --verbose
+#   gitleaks protect --config .gitleaks.toml --staged --verbose
+#
+# Docs: https://github.com/gitleaks/gitleaks
+
+title = "placement-ztcg-internship gitleaks config"
+
+# Start from the built-in rule set (AWS, GCP, GitHub tokens, generic
+# API keys, private keys, etc.) and add lab-specific rules below.
+[extend]
+useDefault = true
+
+# ------------------------------------------------------------------
+# Custom rule 1: Bearer tokens in code, configs, or docs
+# ------------------------------------------------------------------
+[[rules]]
+id = "bearer-token"
+description = "Bearer token (Authorization header value)"
+regex = '''(?i)bearer\s+[a-z0-9\-._~+/]{20,}=*'''
+keywords = ["bearer"]
+
+# ------------------------------------------------------------------
+# Custom rule 2: PEM private key blocks
+# ------------------------------------------------------------------
+[[rules]]
+id = "pem-private-key"
+description = "PEM private key block"
+regex = '''-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----'''
+keywords = ["private key"]
+
+# ------------------------------------------------------------------
+# Custom rule 3: Secret assignments copied from a .env file
+# e.g. API_KEY=..., SECRET_KEY=..., DB_PASSWORD=..., ACCESS_TOKEN=...
+# ------------------------------------------------------------------
+[[rules]]
+id = "env-secret-assignment"
+description = "Hardcoded secret assignment (env-style)"
+regex = '''(?i)(api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|db[_-]?password|password)\s*[:=]\s*['"]?[a-z0-9\-._~+/]{12,}'''
+keywords = ["api_key", "secret", "token", "password"]
+
+# ------------------------------------------------------------------
+# Allowlist: synthetic sample data and documentation placeholders
+# are not real secrets. Everything else is scanned.
+# ------------------------------------------------------------------
+[allowlist]
+description = "Synthetic lab data and doc placeholders"
+paths = [
+  '''logs/sample_auth_logs\.jsonl''',
+  '''.*\.md''',
+]
+regexes = [
+  '''(?i)(example|placeholder|changeme|your[_-]?token[_-]?here|xxxx+)''',
+]
